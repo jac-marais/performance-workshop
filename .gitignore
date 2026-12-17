@@ -1,0 +1,7 @@
+# Private data, company-specific notes, caches, and privacy terms stay on this machine.
+local/
+runs/
+.DS_Store
+__pycache__/
+*.pyc
+.pytest_cache/

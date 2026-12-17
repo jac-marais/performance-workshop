@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "workshop": "performance-workshop",
+  "sources": [
+    {
+      "id": "kelley-dod-zig",
+      "research_ids": ["SRC-01"],
+      "title": "Practical Data-Oriented Design (Handmade Seattle) & Zig AST / MultiArrayList Source",
+      "author": "Andrew Kelley / Zig Project",
+      "url": "https://www.youtube.com/watch?v=IroPQ150F6c",
+      "secondary_url": "https://github.com/ziglang/zig/blob/master/lib/std/zig/Ast.zig",
+      "verification": "primary-code-secondary-talk",
+      "topics": ["dod", "soa", "indices-not-pointers", "struct-packing", "tag-encoding"]
+    },
+    {
+      "id": "abseil-perf-hints",
+      "research_ids": ["SRC-02"],
+      "title": "Performance Hints",
+      "author": "Jeffrey Dean & Sanjay Ghemawat",
+      "url": "https://abseil.io/fast/hints.html",
+      "verification": "primary",
+      "topics": ["latency-numbers", "algorithms", "layout", "allocations", "locking", "batching", "protobuf"]
+    },
+    {
+      "id": "spacex-five-step-algorithm",
+      "research_ids": ["SRC-03"],
+      "title": "SpaceX Five-Step Engineering Algorithm (Deletion-First)",
+      "author": "SpaceX engineering protocol (Starbase / published summaries)",
+      "url": "https://cleantechnica.com/2021/08/16/elon-musk-reveals-his-5-step-engineering-protocol/",
+      "verification": "secondary",
+      "topics": ["deletion-first", "requirements", "architecture", "network-boundaries"]
+    },
+    {
+      "id": "acton-fabian-dod",
+      "research_ids": ["SRC-04"],
+      "title": "Data-Oriented Design and C++ (CppCon 2014) & Data-Oriented Design Book",
+      "author": "Mike Acton; Richard Fabian",
+      "url": "https://dataorienteddesign.com/dodbook",
+      "verification": "primary-and-secondary",
+      "topics": ["dod", "cache-lines", "data-transforms"]
+    },
+    {
+      "id": "drepper-cpumemory",
+      "research_ids": ["SRC-05"],
+      "title": "What Every Programmer Should Know About Memory",
+      "author": "Ulrich Drepper",
+      "url": "https://akkadia.org/drepper/cpumemory.pdf",
+      "verification": "primary",
+      "topics": ["cpu-cache", "tlb", "hugepages", "prefetch", "non-temporal-stores"]
+    },
+    {
+      "id": "dean-barroso-tail-at-scale",
+      "research_ids": ["SRC-06"],
+      "title": "The Tail at Scale",
+      "author": "Jeffrey Dean & Luiz Andre Barroso",
+      "url": "https://www.barroso.org/publications/TheTailAtScale.pdf",
+      "verification": "primary",
+      "topics": ["tail-latency", "hedged-requests", "tied-requests", "distributed-systems"]
+    },
+    {
+      "id": "bakhvalov-modern-cpus",
+      "research_ids": ["SRC-07"],
+      "title": "Performance Analysis and Tuning on Modern CPUs",
+      "author": "Denis Bakhvalov",
+      "url": "https://easyperf.net/blog/2020/06/24/Draft-Of-Perf-Book",
+      "verification": "secondary",
+      "topics": ["tma", "microarchitecture", "cpu-counters"]
+    },
+    {
+      "id": "gregg-systems-bpf",
+      "research_ids": ["SRC-08"],
+      "title": "Systems Performance (2nd ed.), USE Method, BPF Performance Tools & FlameGraphs",
+      "author": "Brendan Gregg",
+      "url": "https://www.brendangregg.com/usemethod.html",
+      "verification": "primary-and-secondary",
+      "topics": ["use-method", "flamegraphs", "off-cpu", "ebpf", "linux"]
+    },
+    {
+      "id": "thompson-lmax-tigerbeetle",
+      "research_ids": ["SRC-09", "SRC-13"],
+      "title": "Mechanical Sympathy, LMAX Architecture & TigerBeetle Performance Concepts",
+      "author": "Martin Thompson; Martin Fowler; TigerBeetle",
+      "url": "https://docs.tigerbeetle.com/concepts/performance/",
+      "verification": "primary",
+      "topics": ["single-writer", "ring-buffer", "batching", "false-sharing"]
+    },
+    {
+      "id": "tene-coordinated-omission",
+      "research_ids": ["SRC-10"],
+      "title": "How NOT to Measure Latency & HdrHistogram",
+      "author": "Gil Tene",
+      "url": "https://videog.infoq.com/downloads/pdfdownloads/presentations/QConSF2015-GilTene-HowNOTtomeasureLatency.pdf",
+      "verification": "secondary",
+      "topics": ["measurement", "coordinated-omission", "open-loop", "percentiles"]
+    },
+    {
+      "id": "mcsherry-cost",
+      "research_ids": ["SRC-11"],
+      "title": "Scalability! But at what COST?",
+      "author": "Frank McSherry, Michael Isard, Derek Murray",
+      "url": "https://www.usenix.org/system/files/conference/hotos15/hotos15-paper-mcsherry.pdf",
+      "verification": "primary",
+      "topics": ["cost-baseline", "single-thread", "distributed-overhead"]
+    },
+    {
+      "id": "cox-trigram-index",
+      "research_ids": ["SRC-12"],
+      "title": "Regular Expression Matching with a Trigram Index",
+      "author": "Russ Cox",
+      "url": "https://swtch.com/~rsc/regexp/regexp4.html",
+      "verification": "primary",
+      "topics": ["indexing", "asymptotics", "100x-pruning"]
+    },
+    {
+      "id": "langdale-lemire-simdjson",
+      "research_ids": ["SRC-14"],
+      "title": "Parsing Gigabytes of JSON per Second",
+      "author": "Geoff Langdale & Daniel Lemire",
+      "url": "https://arxiv.org/pdf/1902.08318",
+      "verification": "primary",
+      "topics": ["simd", "json", "parsing"]
+    },
+    {
+      "id": "gunther-usl",
+      "research_ids": ["SRC-15"],
+      "title": "Universal Scalability Law",
+      "author": "Neil J. Gunther",
+      "url": "https://arxiv.org/pdf/0808.1431",
+      "verification": "secondary",
+      "topics": ["scalability", "contention", "coherency"]
+    },
+    {
+      "id": "berger-stabilizer-coz",
+      "research_ids": ["SRC-16"],
+      "title": "Stabilizer (ASPLOS 2013), Coz (SOSP 2015) & Mytkowicz Measurement Bias (ASPLOS 2009)",
+      "author": "Charlie Curtsinger, Emery Berger; Todd Mytkowicz et al.",
+      "url": "https://people.cs.umass.edu/~emery/pubs/stabilizer-asplos13.pdf",
+      "verification": "secondary",
+      "topics": ["measurement-bias", "layout-noise", "causal-profiling"]
+    },
+    {
+      "id": "gallant-ripgrep-mmap",
+      "research_ids": ["SRC-17"],
+      "title": "ripgrep is faster than {grep, ag, git grep, ucg, pt, sift}",
+      "author": "Andrew Gallant (BurntSushi)",
+      "url": "https://blog.burntsushi.net/ripgrep/",
+      "verification": "primary",
+      "topics": ["mmap-disconfirming", "io", "search"]
+    },
+    {
+      "id": "muratori-repetition-testing",
+      "research_ids": ["SRC-17b"],
+      "title": "Performance-Aware Programming: Repetition Testing",
+      "author": "Casey Muratori",
+      "url": "https://computerenhance.com/p/repetition-testing",
+      "verification": "primary",
+      "topics": ["microbenchmark", "repetition-testing"]
+    },
+    {
+      "id": "go-runtime-perf",
+      "research_ids": ["SRC-18"],
+      "title": "Go GC Guide, unsafe, sync, benchstat, fieldalignment & BCE",
+      "author": "The Go Authors",
+      "url": "https://go.dev/doc/gc-guide",
+      "verification": "primary-and-secondary",
+      "topics": ["go", "gc", "escape-analysis", "bce", "sync-pool", "unsafe"]
+    },
+    {
+      "id": "python-perf-boundary",
+      "research_ids": ["SRC-19"],
+      "title": "Python 3.12+ perf Trampoline, py-spy, Scalene, Memray & Apache Arrow C Data Interface",
+      "author": "Python Docs; benfred; plasma-umass; Bloomberg; Apache Arrow",
+      "url": "https://docs.python.org/3/howto/perf_profiling.html",
+      "verification": "primary",
+      "topics": ["python", "profiling", "zero-copy", "arrow", "pyo3"]
+    },
+    {
+      "id": "postgres-storage-pgx",
+      "research_ids": ["SRC-20"],
+      "title": "PostgreSQL TOAST, HOT, COPY, WAL Durability & pgx v5",
+      "author": "PostgreSQL Global Development Group; Jack Christensen",
+      "url": "https://www.postgresql.org/docs/current/storage-toast.html",
+      "verification": "primary-and-secondary",
+      "topics": ["postgres", "toast", "copy", "hot-updates", "durability", "checkpointing"]
+    },
+    {
+      "id": "zstd-compression-dict",
+      "research_ids": ["SRC-21"],
+      "title": "Zstandard Compression, Silesia Benchmarks & Dictionary Builder",
+      "author": "Meta / Yann Collet",
+      "url": "https://github.com/facebook/zstd",
+      "verification": "primary-and-secondary",
+      "topics": ["compression", "zstd", "lz4", "dictionaries", "pareto"]
+    },
+    {
+      "id": "k8s-linux-net-soci",
+      "research_ids": ["SRC-22", "SRC-23"],
+      "title": "Linux CFS Bandwidth, K8s Node Resource Managers, Istio Perf, AWS SOCI & Open-Loop Load Tools",
+      "author": "Linux Kernel; Kubernetes; Istio; AWS Science; Grafana k6; vegeta; ghz; oha",
+      "url": "https://kubernetes.io/docs/concepts/policy/node-resource-managers/",
+      "verification": "primary-and-secondary",
+      "topics": ["kubernetes", "cfs", "numa", "service-mesh", "lazy-pull", "open-loop-load"]
+    },
+    {
+      "id": "polyglot-perf-docs",
+      "research_ids": ["SRC-24"],
+      "title": "Verified Polyglot Reference Card Docs (Node/V8/Bun, Rust, C++, JVM, .NET)",
+      "author": "Node.js; V8; Bun; Rust Perf Book; LLVM; async-profiler; BenchmarkDotNet",
+      "url": "https://v8.dev/blog/elements-kinds",
+      "verification": "primary-and-secondary",
+      "topics": ["typescript", "rust", "cpp", "java", "csharp"]
+    },
+    {
+      "id": "production-failure-postmortems",
+      "research_ids": ["SRC-25"],
+      "title": "Production Optimization Failure Cases (Knight Capital, Nagle+Delayed-ACK, Kafka linger.ms)",
+      "author": "SEC; Marc Brooker; Red Hat / Confluent",
+      "url": "https://www.sec.gov/news/press-release/2013-222",
+      "verification": "secondary",
+      "topics": ["postmortems", "deletion-safety", "nagle", "batching"]
+    }
+  ]
+}
