@@ -205,6 +205,118 @@ def test_perf_stats_slo_regression_green_to_red_fails_regression_gate(tmp_path: 
     assert rep["verdict"] == "regressed"
 
 
+def _make_lifecycle_run(run_samples: list[float], **overrides) -> dict:
+    return _make_run(run_samples, benchmark_kind="sequential_lifecycle", concurrency=1, **overrides)
+
+
+def _compare_provisional(base: dict, cand: dict, *, budget: float = 120.0, per_repeat: float = 40.0, **kwargs) -> dict:
+    return perf_stats.compare_runs(
+        base, cand, iterations=200, provisional_time_budget_minutes=budget, measured_minutes_per_repeat=per_repeat, **kwargs
+    )
+
+
+def test_perf_stats_expensive_runs_sign_off_provisionally_and_cheap_runs_stay_strict() -> None:
+    base, cand = _make_lifecycle_run([100.0, 102.0, 98.0]), _make_lifecycle_run([50.0, 52.0, 49.0])
+
+    strict = perf_stats.compare_runs(base, cand, iterations=200)
+    assert (strict["measurement_status"], strict["verdict"]) == ("incomplete", "inconclusive")
+    assert strict["provisional_signoff"] is None
+
+    provisional = _compare_provisional(base, cand)
+    assert (provisional["measurement_status"], provisional["verdict"]) == ("provisional", "provisional_improved")
+    assert provisional["gates_relaxed"] is False
+    assert provisional["provisional_signoff"] == {
+        "time_budget_minutes": 120.0,
+        "measured_minutes_per_repeat": 40.0,
+        "repeat_count": 3,
+        "repeats_affordable": 3,
+        "strict_repeat_count": 10,
+    }
+    markdown = perf_stats.render_markdown(provisional)
+    assert "3 of 10 strict repeats | time budget 120 min | 40 min per repeat" in markdown
+    assert "Statistical significance or tail confidence" in markdown
+    assert "PROVISIONAL" not in perf_stats.render_markdown(strict)
+
+    # The full 10 repeats exactly fit the budget, so the override is refused.
+    with pytest.raises(ValueError, match="run the strict proof"):
+        _compare_provisional(base, cand, per_repeat=12.0)
+
+    # Enough repeats for the strict proof keep the strict verdict.
+    full = _compare_provisional(_make_lifecycle_run([100.0] * 10), _make_lifecycle_run([50.0] * 10))
+    assert (full["measurement_status"], full["verdict"]) == ("complete", "improved")
+    assert full["provisional_signoff"] is None
+
+
+def test_perf_stats_provisional_waives_only_statistical_confidence() -> None:
+    base = _make_lifecycle_run([100.0, 102.0, 98.0])
+    cand_samples = [50.0, 52.0, 49.0]
+
+    stopped_early = _compare_provisional(base, _make_lifecycle_run(cand_samples), per_repeat=20.0)
+    assert stopped_early["measurement_status"] == "incomplete"
+    assert any("stopped early" in r for r in stopped_early["incomplete_reasons"])
+
+    for overrides in (
+        {"warmup_discarded": False},
+        {"storage_durable": False},
+        {"interleaved_pair_id": "other-pair"},
+    ):
+        rep = _compare_provisional(base, _make_lifecycle_run(cand_samples, **overrides))
+        assert (rep["measurement_status"], rep["verdict"]) == ("incomplete", "inconclusive"), overrides
+
+    assert _compare_provisional(base, _make_lifecycle_run(cand_samples, error_count=3))["verdict"] == "regressed"
+    counters_base = _make_lifecycle_run([100.0, 102.0, 98.0], counters={"peak_rss_mb": 100.0})
+    counters_cand = _make_lifecycle_run(cand_samples, counters={"peak_rss_mb": 200.0})
+    assert _compare_provisional(counters_base, counters_cand)["verdict"] == "regressed"
+
+    assert _compare_provisional(base, _make_lifecycle_run([150.0, 151.0, 149.0]))["verdict"] == "regressed"
+    assert _compare_provisional(base, _make_lifecycle_run([80.0, 81.0, 105.0]))["verdict"] == "inconclusive"
+    assert _compare_provisional(base, _make_lifecycle_run([100.0, 102.0, 98.0]))["verdict"] == "provisional_no_change"
+
+
+def test_perf_stats_provisional_tail_may_be_inconclusive_but_not_regressed() -> None:
+    noisy_tail = [100.0] * 985 + [100.0 + 20.0 * i for i in range(15)]
+    base = _make_run([100.0] * 3, latency_samples=noisy_tail)
+    inconclusive = _compare_provisional(base, _make_run([50.0] * 3, latency_samples=noisy_tail))
+    assert inconclusive["tail_status"] == "inconclusive"
+    assert inconclusive["verdict"] == "provisional_improved"
+
+    regressed = _compare_provisional(
+        _make_run([100.0] * 3, latency_samples=[100.0] * 1000), _make_run([50.0] * 3, latency_samples=[200.0] * 1000)
+    )
+    assert regressed["tail_status"] == "regressed"
+    assert regressed["verdict"] == "regressed"
+
+
+def test_perf_stats_provisional_cli_gates_and_stages(tmp_path: Path) -> None:
+    base, cand, same, slower = (tmp_path / f"{name}.json" for name in ("base", "cand", "same", "slower"))
+    base.write_text(json.dumps(_make_lifecycle_run([100.0, 102.0, 98.0])), encoding="utf-8")
+    cand.write_text(json.dumps(_make_lifecycle_run([50.0, 52.0, 49.0])), encoding="utf-8")
+    same.write_text(json.dumps(_make_lifecycle_run([100.0, 102.0, 98.0])), encoding="utf-8")
+    slower.write_text(json.dumps(_make_lifecycle_run([150.0, 151.0, 149.0])), encoding="utf-8")
+    terms = ["--provisional-time-budget-minutes", "120", "--measured-minutes-per-repeat", "40"]
+
+    assert perf_stats.main([str(base), str(cand)]) == 1
+    assert perf_stats.main([str(base), str(cand), *terms]) == 0
+    assert perf_stats.main([str(base), str(same), *terms]) == 1
+    assert perf_stats.main([str(base), str(cand), *terms, "--allow-noisy"]) == 1
+
+    for bad_args in (terms[:2], terms[2:], [*terms, "--gate", "regression"], [*terms, "--gate", "aa"]):
+        with pytest.raises(SystemExit) as exit_info:
+            perf_stats.main([str(base), str(cand), *bad_args])
+        assert exit_info.value.code == 2
+
+    stages = tmp_path / "stages.json"
+    for other_stage, expected_exit in ((same, 0), (slower, 1)):
+        stages.write_text(
+            json.dumps([
+                {"stage": "nominal", "baseline": str(base), "candidate": str(cand), "target": True},
+                {"stage": "small", "baseline": str(base), "candidate": str(other_stage)},
+            ]),
+            encoding="utf-8",
+        )
+        assert perf_stats.main(["--stages", str(stages), *terms]) == expected_exit
+
+
 def test_make_artifact_vegeta_timestamps_counters_samples_ndjson_and_gobench_exact(tmp_path: Path) -> None:
     """vegeta derives achieved_rate from timestamps; go-bench rejects multi-name pooling."""
     veg = tmp_path / "veg.json"

@@ -6,6 +6,10 @@ Zero external dependencies (Python stdlib only). Supports four benchmark kinds:
   - closed_loop_throughput (durable storage, worst-case p5 tail CI)
   - sequential_lifecycle   (concurrency == 1, durable storage, cold-start/restore/batch durations)
   - microbench             (CPU kernels; >= 10 runs, skips tail & durable-storage gates)
+
+Targets too slow for the full repeat count can sign off as `provisional` within an explicit time
+budget (--provisional-time-budget-minutes + --measured-minutes-per-repeat). This waives only the
+repeat count, p-value, and tail-confidence requirements; every other gate still applies.
 """
 
 from __future__ import annotations
@@ -341,6 +345,35 @@ def _check_identity_and_schema(baseline_doc: dict[str, Any], candidate_doc: dict
     return kind
 
 
+def _provisional_signoff_terms(
+    repeat_count: int,
+    min_samples: int,
+    time_budget_minutes: float | None,
+    measured_minutes_per_repeat: float | None,
+) -> dict[str, Any] | None:
+    """Return the provisional terms to record, or None when the strict proof applies."""
+    if time_budget_minutes is None and measured_minutes_per_repeat is None:
+        return None
+    if time_budget_minutes is None or measured_minutes_per_repeat is None:
+        raise ValueError("provisional sign-off requires both a time budget and measured minutes per repeat")
+    for value in (time_budget_minutes, measured_minutes_per_repeat):
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError("provisional time budget and measured minutes per repeat must be finite and > 0")
+    if min_samples * measured_minutes_per_repeat <= time_budget_minutes:
+        raise ValueError(
+            f"provisional sign-off refused: the full {min_samples} repeats fit the {time_budget_minutes:g} minute budget; run the strict proof"
+        )
+    if repeat_count >= min_samples:
+        return None
+    return {
+        "time_budget_minutes": time_budget_minutes,
+        "measured_minutes_per_repeat": measured_minutes_per_repeat,
+        "repeat_count": repeat_count,
+        "repeats_affordable": max(1, math.floor(time_budget_minutes / measured_minutes_per_repeat)),
+        "strict_repeat_count": min_samples,
+    }
+
+
 def compare_runs(
     baseline_doc: dict[str, Any],
     candidate_doc: dict[str, Any],
@@ -355,6 +388,8 @@ def compare_runs(
     allow_unpaired: bool = False,
     slo_cfg: dict[str, Any] | None = None,
     iterations: int = 1000,
+    provisional_time_budget_minutes: float | None = None,
+    measured_minutes_per_repeat: float | None = None,
 ) -> dict[str, Any]:
     kind = _check_identity_and_schema(baseline_doc, candidate_doc)
     higher_is_better = bool(baseline_doc.get("higher_is_better", False))
@@ -395,7 +430,15 @@ def compare_runs(
         if not doc.get("run_sample_statistic"):
             incomplete_reasons.append(f"{side_name} missing run_sample_statistic")
 
-    if len(base_runs) < min_samples or len(cand_runs) < min_samples:
+    provisional_signoff = _provisional_signoff_terms(
+        min(len(base_runs), len(cand_runs)), min_samples, provisional_time_budget_minutes, measured_minutes_per_repeat
+    )
+    if provisional_signoff:
+        if provisional_signoff["repeat_count"] < provisional_signoff["repeats_affordable"]:
+            incomplete_reasons.append(
+                f"provisional run stopped early ({provisional_signoff['repeat_count']} repeats < {provisional_signoff['repeats_affordable']} affordable in the time budget)"
+            )
+    elif len(base_runs) < min_samples or len(cand_runs) < min_samples:
         incomplete_reasons.append(f"run_samples below minimum ({len(base_runs)}, {len(cand_runs)} < {min_samples})")
     if not baseline_doc.get("warmup_discarded", False) or not candidate_doc.get("warmup_discarded", False):
         incomplete_reasons.append("warmup_discarded must be true on both sides")
@@ -605,26 +648,33 @@ def compare_runs(
     )
     slo_regressed = (base_slo_pass is True and slo_pass is False)
 
-    status = "incomplete" if incomplete_reasons else "complete"
+    if incomplete_reasons:
+        status = "incomplete"
+    else:
+        status = "provisional" if provisional_signoff else "complete"
+    # The sign test cannot reach p < 0.05 below 6 pairs, so provisional verdicts rest on effect size and CI direction.
+    p_value_gate_met = provisional_signoff is not None or p_value < 0.05
     low_band = 1.0 / (1.0 + min_effect)
     high_band = 1.0 + min_effect
 
-    if status != "complete":
+    if status == "incomplete":
         verdict = "inconclusive"
     elif error_regressed or tail_status == "regressed" or counter_regressed or slo_regressed:
         verdict = "regressed"
     elif speedup_p50 is None or p50_lo is None or p50_hi is None:
         verdict = "inconclusive"
-    elif p_value < 0.05 and p50_hi < 1.0 and speedup_p50 <= low_band:
+    elif p_value_gate_met and p50_hi < 1.0 and speedup_p50 <= low_band:
         verdict = "regressed"
-    elif tail_status == "inconclusive":
+    elif tail_status == "inconclusive" and not provisional_signoff:
         verdict = "inconclusive"
-    elif p_value < 0.05 and p50_lo > 1.0 and speedup_p50 >= high_band:
+    elif p_value_gate_met and p50_lo > 1.0 and speedup_p50 >= high_band:
         verdict = "improved"
     elif p50_lo >= low_band and p50_hi <= high_band:
         verdict = "no_change"
     else:
         verdict = "inconclusive"
+    if provisional_signoff and verdict in {"improved", "no_change"}:
+        verdict = f"provisional_{verdict}"
 
     return {
         "schema_version": 1,
@@ -635,6 +685,7 @@ def compare_runs(
         "verdict": verdict,
         "analysis_mode": analysis_mode,
         "gates_relaxed": gates_relaxed,
+        "provisional_signoff": provisional_signoff,
         "gate_parameters": {
             "min_samples": min_samples,
             "max_cv": max_cv,
@@ -690,6 +741,13 @@ def render_markdown(report: dict[str, Any]) -> str:
         f"| p50 | {_fmt_opt(b['p50'])} | {_fmt_opt(c['p50'])} | **{_fmt_opt(report['speedup_p50'])}x** [{_fmt_opt(ci[0])}x, {_fmt_opt(ci[1])}x] (p={report['p_value']:.4f}) |",
         f"| mean (CV) | {b['mean']:.3f} ({b['cv']:.2%}) | {c['mean']:.3f} ({c['cv']:.2%}) | min_effect={report['gate_parameters']['min_effect']:.1%} |",
     ]
+    provisional = report["provisional_signoff"]
+    if provisional:
+        lines.insert(
+            4,
+            f"- **PROVISIONAL sign-off terms:** {provisional['repeat_count']} of {provisional['strict_repeat_count']} strict repeats | "
+            f"time budget {provisional['time_budget_minutes']:g} min | {provisional['measured_minutes_per_repeat']:g} min per repeat",
+        )
     if report["tail_checks"]:
         lines.extend(["", f"### Tail Non-Inferiority Checks (`tail_status: {report['tail_status']}`, `tail_samples_needed: {report['tail_samples_needed']}`)", "", "| Quantile | Speedup | 95% CI | Min Bound | Status |", "| --- | ---: | ---: | ---: | --- |"])
         for t in report["tail_checks"]:
@@ -722,6 +780,8 @@ def render_markdown(report: dict[str, Any]) -> str:
             "- Behavior outside the tested dataset size, history depth, arrival rate, storage backend, and environment.",
         ]
     )
+    if provisional:
+        lines.append("- Statistical significance or tail confidence (provisional: the full repeat count did not fit the time budget).")
     return "\n".join(lines) + "\n"
 
 
@@ -752,21 +812,40 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--max-error-rate", type=float, default=DEFAULTS["max_error_rate"])
     parser.add_argument("--allow-noisy", action="store_true")
     parser.add_argument("--allow-unpaired", action="store_true")
+    parser.add_argument(
+        "--provisional-time-budget-minutes",
+        type=float,
+        default=None,
+        help="benchmark time budget declared before the runs; refused when the full repeat count fits it",
+    )
+    parser.add_argument(
+        "--measured-minutes-per-repeat",
+        type=float,
+        default=None,
+        help="measured wall minutes for one baseline + candidate repeat, including resets and all stages",
+    )
     parser.add_argument("--slo-json", type=Path, default=None)
     parser.add_argument("--json-out", type=Path, default=None)
     parser.add_argument("--format", choices=("markdown", "json"), default="markdown")
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    provisional_args = (args.provisional_time_budget_minutes, args.measured_minutes_per_repeat)
+    if any(value is not None for value in provisional_args):
+        if None in provisional_args:
+            parser.error("--provisional-time-budget-minutes and --measured-minutes-per-repeat must be used together")
+        if args.gate != "promote":
+            parser.error("provisional sign-off applies only to --gate promote")
+    return args
 
 
 def _exit_code_for_verdict(verdict: str, gate: str, gates_relaxed: bool) -> int:
     if gates_relaxed:
         return 1
     if gate == "promote":
-        return 0 if verdict == "improved" else 1
+        return 0 if verdict in {"improved", "provisional_improved"} else 1
     if gate == "aa":
         # A/A calibration passes when complete and not statistically regressed/improved (no_change, or inconclusive only due to wide tail CI with p_value >= 0.05 handled in main)
         return 0 if verdict == "no_change" else 1
-    return 0 if verdict in {"improved", "no_change"} else 1
+    return 0 if verdict in {"improved", "no_change", "provisional_improved", "provisional_no_change"} else 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -795,6 +874,8 @@ def main(argv: list[str] | None = None) -> int:
                 allow_noisy=args.allow_noisy,
                 allow_unpaired=args.allow_unpaired,
                 slo_cfg=slo_cfg,
+                provisional_time_budget_minutes=args.provisional_time_budget_minutes,
+                measured_minutes_per_repeat=args.measured_minutes_per_repeat,
             )
             rep["stage"] = entry.get("stage", "unnamed")
             is_target = bool(entry.get("target", False))
@@ -834,6 +915,8 @@ def main(argv: list[str] | None = None) -> int:
         allow_noisy=args.allow_noisy,
         allow_unpaired=args.allow_unpaired,
         slo_cfg=slo_cfg,
+        provisional_time_budget_minutes=args.provisional_time_budget_minutes,
+        measured_minutes_per_repeat=args.measured_minutes_per_repeat,
     )
     if args.json_out:
         args.json_out.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8")

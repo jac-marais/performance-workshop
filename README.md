@@ -16,7 +16,7 @@ An operable agent workshop for **extreme, measurement-driven performance enginee
 
 ## Included Tools (Zero External Dependencies)
 
-- `tools/perf_stats.py` — Non-parametric A/B comparator with 4 `benchmark_kind` modes, experiment-identity validation, non-inferiority tail CI gating, direction-aware counter budgets, `--gate promote|regression`, `--paired`, and `--stages`.
+- `tools/perf_stats.py` — Non-parametric A/B comparator with 4 `benchmark_kind` modes, experiment-identity validation, non-inferiority tail CI gating, direction-aware counter budgets, `--gate promote|regression|aa`, `--paired`, `--stages`, and time-budgeted provisional sign-off for slow targets.
 - `tools/make_artifact.py` — Parser adapters computing `schema_version: 1` artifacts directly from `vegeta`, `k6`, `ghz`, and `go test -bench`.
 - `tools/diff_validate.py` — Anti-vacuity differential correctness validator for JSON, NDJSON (`--key-path`, `--unordered`), and raw bytes (first differing offset + hex context, exact integers, strict duplicate-key rejection, A/A-frozen `--rules`, gzip/zlib/zstd decompression).
 - `tools/check_workshop.py` — Portable integrity, link, harness discoverability, secret/path hygiene, and privacy scanner (`--require-privacy-terms`, `--scan-text`, `--scan-git-commits`).
