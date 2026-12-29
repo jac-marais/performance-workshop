@@ -23,5 +23,5 @@ If the target environment is unreachable or required env vars are absent, **STOP
 
 ## Non-Negotiable Rules
 1. **Open-loop, adapter-derived artifacts:** Pick an open-loop generator and build artifacts with [`tools/make_artifact.py`](../../../tools/make_artifact.py) (method Step 1). Never hand-type generator stats.
-2. **A/A calibration first:** `tools/perf_stats.py --gate aa` must exit 0 before any A/B run, and benign nondeterminism is frozen into `--rules` for `tools/diff_validate.py` (method Step 2).
+2. **A/A calibration first:** `tools/perf_stats.py --gate aa` must exit 0 before any sign-off A/B run (slow-target exception in method Step 2), and benign nondeterminism is frozen into `--rules` for `tools/diff_validate.py` (method Step 2).
 3. **Interleaved, swept & deferred-work honest:** Follow method Steps 2.3 and 3 (identical-state interleaving, QPS and size sweeps, and ≥ 3 deferred cycles plus backlog drain for async, lazy, or cached cuts), and end every report with *"What this run does NOT establish"* (Step 6).

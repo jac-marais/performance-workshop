@@ -5,7 +5,7 @@ description: Code and config optimization workbench. The only workbench that edi
 
 # Performance Optimize (`perf-optimize`)
 
-Execute [`methods/perf-optimize.md`](../../../methods/perf-optimize.md) using [`templates/optimization-report.md`](../../../templates/optimization-report.md) and grade every iteration against [`scorecards/perf-run.md`](../../../scorecards/perf-run.md).
+Execute [`methods/perf-optimize.md`](../../../methods/perf-optimize.md) using [`templates/optimization-report.md`](../../../templates/optimization-report.md) and grade every sign-off against [`scorecards/perf-run.md`](../../../scorecards/perf-run.md).
 
 ## Trigger
 - "Optimize this service, hot loop, storage layer, or data pipeline"
@@ -28,6 +28,6 @@ Before editing production code for any non-trivial optimization, you MUST have:
 If any is missing and cannot be satisfied in the current environment, **STOP before claiming any speedup**, name the missing prerequisite, and emit `measurement_status: incomplete`.
 
 ## Non-Negotiable Rules
-1. **One causal cut per measurement cycle:** Follow the Amdahl-ranked ladder in [`methods/perf-audit.md`](../../../methods/perf-audit.md); re-profile after each cut and return to `perf-audit` if the top bottleneck shifted.
+1. **One causal cut per smoke measurement:** Follow the Amdahl-ranked ladder in [`methods/perf-audit.md`](../../../methods/perf-audit.md); re-profile after each cut and return to `perf-audit` if the top bottleneck shifted.
 2. **Contract-changing cuts & deletions:** Follow the exact sign-off, default-off flag, fault-injection, and Deletion Responsibility Ledger rules in [`methods/perf-optimize.md`](../../../methods/perf-optimize.md) (Step 2).
-3. **Strict statistical & equivalence gates:** Pass `tools/perf_stats.py --gate promote` (`verdict: improved`, `gates_relaxed: false`) and `tools/diff_validate.py` + invariants; never report a microbench win as a service win without an E2E artifact.
+3. **Smoke while iterating, prove at sign-off:** Sign off with `tools/perf_stats.py --gate promote` (`verdict: improved`, `gates_relaxed: false`), or label the result **provisional** when full repeats would blow the time budget ([`methods/perf-optimize.md`](../../../methods/perf-optimize.md) Step 3). `tools/diff_validate.py` + invariants are mandatory either way; never report a microbench win as a service win without an E2E artifact.

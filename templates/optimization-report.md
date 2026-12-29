@@ -1,9 +1,10 @@
-# Optimization Iteration Report
+# Optimization Sign-Off Report
 
 - **Ledger ID:** `<OPT-XX>` (`local/<target>/ledger.md`)
 - **Tier:** `<Tier -1 | Tier 0 | Tier 1 | Tier 2 | Tier 3>`
-- **Verdict:** `improved | regressed | no_change | inconclusive`
-- **Measurement Status:** `complete | incomplete` (`gates_relaxed: false`)
+- **Verdict:** `improved | provisional_improved | regressed | no_change | provisional_no_change | inconclusive`
+- **Measurement Status:** `complete | provisional | incomplete` (`gates_relaxed: false`)
+- **Provisional Terms (if provisional):** `<time budget (min), measured min per repeat, repeats run of strict count>`
 - **Artifacts:** Baseline `runs/<base>.json` vs. Candidate `runs/<cand>.json` (component + E2E)
 
 ## 1. Causal Change Implemented

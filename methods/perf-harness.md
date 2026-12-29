@@ -24,10 +24,11 @@ Closed-loop generators (`wrk`, `hey`) hide queueing stalls under overload. For `
 - **Generator hygiene:** run the load generator **off-node** from the SUT and record generator CPU so generator saturation never masquerades as SUT latency.
 
 ## Step 2 — A/A Calibration, Interleaving, Resource Vector & Anti-Cherry-Picking
-1. **Mandatory A/A calibration:** Before trusting any A/B run, run **baseline vs. baseline (A/A)**:
+1. **Mandatory A/A calibration:** Before trusting any sign-off A/B run, run **baseline vs. baseline (A/A)**:
    - `tools/perf_stats.py --gate aa` MUST exit 0 (complete, unbiased `p >= 0.05`, zero tail/error/counter regressions — use `tail_samples_needed` to size A/B sample counts).
    - `tools/diff_validate.py` reveals all benign nondeterminism (timestamps, request IDs, unordered lists); **freeze those paths into `runs/diff-rules.json` (`--rules`) BEFORE running A/B.**
-2. **Pre-declare rounds & prevent optional stopping:** Declare round count (at least `min_samples` per `tools/perf_stats.py`) before starting, record `attempt_index`, and report **all** attempts (never re-run until green).
+   - **Slow targets:** when sign-off will be provisional ([`methods/perf-optimize.md`](perf-optimize.md) Step 3), skip the `--gate aa` timing calibration but still freeze the diff rules from two baseline outputs.
+2. **Pre-declare rounds & prevent optional stopping:** Declare round count (at least `min_samples` per `tools/perf_stats.py`, or every repeat the time budget affords for a provisional sign-off) before starting, record `attempt_index`, and report **all** attempts (never re-run until green).
 3. **Randomized interleaved A/B from identical state:** Reset target state before every round (template DB or snapshot restore), randomize `A/B` vs. `B/A` order inside each pair, discard warmup, and tag pairs with matching `interleaved_pair_id`.
 4. **Separate `benchmark_kind` strictly (no relabelling bypass):** Tag every artifact as `open_loop_service`, `closed_loop_throughput`, `sequential_lifecycle`, or `microbench`, with `metric_name`, `workload_id` (sha256 of workload config), `git_sha`/`image_digest`, `run_sample_statistic`, `storage_backend`, and `storage_durable`. **Request/response latency under concurrent load MUST use `open_loop_service`** (`sequential_lifecycle` enforces `concurrency: 1`).
 5. **Attach the full resource vector (`--counters-json`):** Every `open_loop_service` artifact MUST include `peak_rss_mb` and `cpu_ms_per_op` (enforced by `tools/perf_stats.py`), plus workload-relevant counters (`network_round_trips`, `db_queries_per_op`, `db_commits_per_op`, `payload_bytes_wire`, `payload_bytes_stored`, `allocs_per_op`).
